@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="目標管理">
+<title>目標管理</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+1p:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* ドボン共済と同じ1カラム。上に入力ボタン、タブ、達成数のカード、その下に記録の一覧 */
+:root {
+  --bg: #eef2f0;
+  --paper: #ffffff;
+  --ink: #17221d;
+  --muted: #5f6f67;
+  --line: #d3ddd8;
+  --accent: #0f7a52;
+  --accent-soft: #dcf1e7;
+  --pace: #2563c9;
+  --pace-soft: #e3ecfb;
+  --warn: #d9480f;
+  --warn-soft: #fde8de;
+  --danger: #b42318;
+  --display: "Dela Gothic One", "Hiragino Kaku Gothic StdN", sans-serif;
+  --body: "M PLUS 1p", "Hiragino Sans", "Yu Gothic", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101614; --paper: #18211d; --ink: #e8efeb; --muted: #9aaba2; --line: #2b3832;
+    --accent: #4cc794; --accent-soft: #173126; --pace: #7aa7ff; --pace-soft: #1c2a45;
+    --warn: #ff8a5c; --warn-soft: #3d2219; --danger: #ff8a80;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; padding-inline: 16px; padding-block: 28px 48px; }
+.wrap { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+.eyebrow { font-size: 12px; letter-spacing: .12em; color: var(--muted); }
+header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0; text-wrap: balance; }
+.year { display: flex; align-items: center; gap: 4px; font-family: var(--mono); font-weight: 700; font-size: 15px; }
+.year button { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font-family: var(--mono); font-size: 15px; cursor: pointer; padding: 0; }
+.year button:disabled { opacity: .35; cursor: default; }
+.add { width: 100%; padding: 15px; border-radius: 12px; border: 0; background: var(--accent); color: #fff; font-family: var(--body); font-weight: 700; font-size: 16px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.add:active { opacity: .8; }
+.tabs { display: flex; gap: 8px; }
+.tab { flex: 1; text-align: center; padding: 10px 8px; border-radius: 10px; background: var(--paper); border: 1px solid var(--line); color: var(--muted); font-weight: 700; font-family: var(--body); font-size: 14px; cursor: pointer; }
+.tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.total { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.total .amount { font-family: var(--mono); font-weight: 700; font-size: clamp(36px, 11vw, 54px); line-height: 1; font-variant-numeric: tabular-nums; }
+.total .amount small { font-family: var(--body); font-size: 18px; margin-left: 4px; color: var(--muted); font-weight: 500; }
+.bar { position: relative; height: 10px; border-radius: 999px; overflow: hidden; background: var(--line); }
+.bar .fill { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 999px; }
+.bar .mark { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--pace); }
+.barlegend { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-family: var(--mono); margin-top: -6px; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.card { border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.card.pace { background: var(--pace-soft); color: var(--pace); }
+.card.ahead { background: var(--accent-soft); color: var(--accent); }
+.card.behind { background: var(--warn-soft); color: var(--warn); }
+.card .name { font-size: 12px; font-weight: 700; }
+.card .sum { font-family: var(--mono); font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.card .cnt { font-size: 12px; color: var(--muted); }
+.ledger { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.ledger h2 { font-size: 13px; letter-spacing: .08em; color: var(--muted); font-weight: 500; margin: 0; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.row { display: grid; grid-template-columns: 3.4em 1fr auto auto; align-items: center; gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--line); }
+.row:last-child { border-bottom: 0; }
+.row .date { font-family: var(--mono); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.row .title { min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
+.row .num { font-family: var(--mono); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; color: var(--muted); font-size: 13px; }
+.row .del { width: 26px; height: 26px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 14px; line-height: 1; cursor: pointer; padding: 0; }
+.row .del.armed { background: var(--danger); border-color: var(--danger); color: #fff; width: auto; padding: 0 9px; font-size: 12px; font-weight: 700; }
+.empty { padding: 22px 14px; color: var(--muted); font-size: 14px; line-height: 1.7; }
+.carousel { overflow: hidden; touch-action: pan-y; }
+.track { display: flex; align-items: flex-start; }
+.track.animate { transition: transform .3s cubic-bezier(.22,.61,.36,1); }
+.panel { flex: 0 0 100%; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+.tools { display: flex; justify-content: center; gap: 18px; font-size: 12px; }
+.tools button { background: none; border: 0; color: var(--muted); text-decoration: underline; font-family: var(--body); font-size: 12px; cursor: pointer; padding: 4px; }
+.overlay { position: fixed; inset: 0; background: rgba(10,15,13,.55); display: none; align-items: flex-start; justify-content: center; padding: 60px 20px 20px; z-index: 50; }
+.overlay.open { display: flex; }
+.modal { background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; max-width: 420px; width: 100%; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.modal h3 { font-family: var(--display); font-weight: 400; font-size: 18px; margin: 0; }
+.seg { display: flex; gap: 6px; }
+.seg button { flex: 1; padding: 9px 4px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); font-family: var(--body); font-weight: 700; font-size: 13px; cursor: pointer; }
+.seg button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+[hidden] { display: none !important; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 12px; color: var(--muted); font-weight: 700; }
+.field input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; }
+.field input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+.kmwrap { position: relative; }
+.kmwrap span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-family: var(--mono); }
+.err { color: var(--danger); font-size: 13px; min-height: 1em; margin: -6px 0 0; }
+.btns { display: flex; gap: 10px; }
+.btns button { flex: 1; padding: 12px; border-radius: 10px; border: 0; font-weight: 700; font-family: var(--body); font-size: 15px; cursor: pointer; }
+.btns .cancel { background: var(--line); color: var(--ink); }
+.btns .save { background: var(--accent); color: #fff; }
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 60; }
+.toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow">YEARLY GOALS</div>
+      <h1>目標管理</h1>
+    </div>
+    <div class="year" aria-label="年の切り替え">
+      <button type="button" id="yPrev" aria-label="前の年">‹</button>
+      <span id="yLabel"></span>
+      <button type="button" id="yNext" aria-label="次の年">›</button>
+    </div>
+  </header>
+
+  <button class="add" id="addBtn" type="button">＋ 記録する</button>
+
+  <div class="tabs" id="tabs" role="tablist"></div>
+
+  <div class="carousel" id="carousel">
+    <div class="track" id="track"></div>
+  </div>
+
+  <div class="tools">
+    <button type="button" id="exportBtn">バックアップを保存</button>
+    <button type="button" id="importBtn">バックアップから戻す</button>
+    <input type="file" id="importFile" accept="application/json,.json" hidden>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <form class="modal" id="form" role="dialog" aria-modal="true" aria-label="記録する" autocomplete="off">
+    <h3>記録する</h3>
+    <div class="seg" id="seg"></div>
+    <div class="field" id="titleField">
+      <label for="inTitle" id="titleLabel">タイトル</label>
+      <input id="inTitle" type="text" enterkeyhint="done">
+    </div>
+    <div class="field" id="kmField">
+      <label for="inKm">距離</label>
+      <div class="kmwrap"><input id="inKm" type="text" inputmode="decimal" placeholder="5.2"><span>km</span></div>
+    </div>
+    <div class="field">
+      <label for="inDate">日付</label>
+      <input id="inDate" type="date">
+    </div>
+    <p class="err" id="err"></p>
+    <div class="btns">
+      <button type="button" class="cancel" id="cancelBtn">やめる</button>
+      <button type="submit" class="save">記録する</button>
+    </div>
+  </form>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+// 目標の定義。goal は年間の目標値。kind が "title" ならタイトルを入れ、"km" なら距離を入れる
+const GOALS = [
+  { key: "book",  name: "読んだ本",     goal: 100,  unit: "冊", kind: "title", label: "本のタイトル" },
+  { key: "movie", name: "観た映画",     goal: 100,  unit: "本", kind: "title", label: "映画のタイトル" },
+  { key: "walk",  name: "ウォーキング", goal: 1000, unit: "km", kind: "km" },
+];
+// 記録はこの端末のブラウザ（localStorage）に保存する。[{ id, cat, date:"YYYY-MM-DD", title?, km? }]
+const STORE = "goals-v1";
+
+const $ = (id) => document.getElementById(id);
+const pad = (n) => String(n).padStart(2, "0");
+const todayStr = () => { const d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
+const fmtKm = (n) => (Math.round(n * 10) / 10).toLocaleString("ja-JP", { maximumFractionDigits: 1 });
+
+function load() { try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch { return []; } }
+function save() { localStorage.setItem(STORE, JSON.stringify(records)); }
+
+let records = load();
+let year = new Date().getFullYear();
+let active = 0;
+
+const carousel = $("carousel");
+const track = $("track");
+
+// その年の「今日までに進んでいるはずの量」の割合（過去の年は1、未来の年は0）
+function yearRatio(y) {
+  const now = new Date();
+  if (y < now.getFullYear()) return 1;
+  if (y > now.getFullYear()) return 0;
+  const start = new Date(y, 0, 1), end = new Date(y + 1, 0, 1);
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1); // 今日の分まで含める
+  return (startToday - start) / (end - start);
+}
+function daysLeft(y) {
+  const now = new Date();
+  if (y < now.getFullYear()) return 0;
+  const end = new Date(y + 1, 0, 1);
+  const base = y > now.getFullYear() ? new Date(y, 0, 1) : new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((end - base) / 86400000);
+}
+
+function buildPanel(g) {
+  const rows = records.filter((r) => r.cat === g.key && r.date.startsWith(year + "-"));
+  const isKm = g.kind === "km";
+  const done = isKm ? rows.reduce((s, r) => s + (r.km || 0), 0) : rows.length;
+  const show = (n) => isKm ? fmtKm(n) : Math.round(n).toLocaleString("ja-JP");
+  const pct = Math.min(100, (done / g.goal) * 100);
+  const ratio = yearRatio(year);
+  const pace = g.goal * ratio;
+  const diff = done - pace;
+  const left = Math.max(0, g.goal - done);
+  const dl = daysLeft(year);
+
+  const panel = document.createElement("div");
+  panel.className = "panel";
+
+  const totalSec = document.createElement("section");
+  totalSec.className = "total";
+  const diffCls = ratio === 0 ? "pace" : (diff >= 0 ? "ahead" : "behind");
+  const diffName = ratio === 0 ? "ペース" : (diff >= 0 ? "ペースより先" : "ペースより遅れ");
+  const diffVal = ratio === 0 ? "-" : (diff >= 0 ? "+" : "−") + show(Math.abs(diff)) + g.unit;
+  let needTxt;
+  if (left <= 0) needTxt = "達成しました";
+  else if (dl <= 0) needTxt = "年が終わりました";
+  else {
+    const perDay = left / dl;
+    needTxt = isKm ? ("1日 " + fmtKm(perDay) + "km") : ("週 " + (Math.round(perDay * 7 * 10) / 10) + g.unit);
+  }
+  totalSec.innerHTML =
+    '<div class="eyebrow">' + year + '年の' + g.name + '</div>' +
+    '<div class="amount"><span>' + show(done) + '</span><small>/ ' + g.goal.toLocaleString("ja-JP") + g.unit + '</small></div>' +
+    '<div class="bar" aria-hidden="true"><div class="fill" style="width:' + pct + '%"></div>' +
+      (ratio > 0 && ratio < 1 ? '<div class="mark" style="left:calc(' + (ratio * 100) + '% - 1px)"></div>' : '') + '</div>' +
+    '<div class="barlegend"><span>' + Math.floor(pct) + '% 達成</span><span>│ 今日までの目安 ' + show(pace) + g.unit + '</span></div>' +
+    '<div class="split">' +
+      '<div class="card ' + diffCls + '"><span class="name">' + diffName + '</span><span class="sum">' + diffVal + '</span><span class="cnt">目安 ' + show(pace) + g.unit + '</span></div>' +
+      '<div class="card pace"><span class="name">残り ' + show(left) + g.unit + '</span><span class="sum">' + needTxt + '</span><span class="cnt">' + (dl > 0 ? 'あと' + dl + '日' : '　') + '</span></div>' +
+    '</div>';
+
+  const ledger = document.createElement("section");
+  ledger.className = "ledger";
+  const h2 = document.createElement("h2"); h2.textContent = "記録（新しい順）・" + rows.length + "件";
+  const list = document.createElement("div");
+  ledger.append(h2, list);
+  if (!rows.length) {
+    const e = document.createElement("div"); e.className = "empty";
+    e.textContent = "まだ記録がありません。上の「＋ 記録する」から入れてください。";
+    list.appendChild(e);
+  } else {
+    // 本・映画は年の何冊目／何本目かを右に出す
+    const asc = [...rows].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+    const nth = new Map(asc.map((r, i) => [r.id, i + 1]));
+    for (const r of [...asc].reverse()) {
+      const row = document.createElement("div"); row.className = "row";
+      const d = document.createElement("span"); d.className = "date"; d.textContent = r.date.slice(5).replace("-", "/");
+      const t = document.createElement("span"); t.className = "title";
+      t.textContent = isKm ? fmtKm(r.km) + " km" : r.title;
+      const n = document.createElement("span"); n.className = "num";
+      n.textContent = isKm ? "" : nth.get(r.id) + g.unit + "目";
+      const del = document.createElement("button"); del.type = "button"; del.className = "del"; del.textContent = "×";
+      del.setAttribute("aria-label", "この記録を消す");
+      // 1回目のタップで「消す」に変わり、もう1回で削除（誤タップ防止）
+      del.addEventListener("click", () => {
+        if (!del.classList.contains("armed")) {
+          del.classList.add("armed"); del.textContent = "消す";
+          setTimeout(() => { del.classList.remove("armed"); del.textContent = "×"; }, 3000);
+          return;
+        }
+        records = records.filter((x) => x.id !== r.id); save(); render(); toast("消しました");
+      });
+      row.append(d, t, n, del);
+      list.appendChild(row);
+    }
+  }
+  panel.append(totalSec, ledger);
+  return panel;
+}
+
+function render() {
+  track.textContent = "";
+  GOALS.forEach((g) => track.appendChild(buildPanel(g)));
+  buildTabs();
+  layout(false);
+  $("yLabel").textContent = year;
+  $("yNext").disabled = year >= new Date().getFullYear() + 1;
+}
+
+function layout(animate) {
+  track.classList.toggle("animate", !!animate);
+  track.style.transform = "translateX(" + (-active * carousel.clientWidth) + "px)";
+}
+
+function buildTabs() {
+  const tabs = $("tabs");
+  tabs.textContent = "";
+  GOALS.forEach((g, idx) => {
+    const b = document.createElement("button");
+    b.className = "tab" + (idx === active ? " active" : "");
+    b.textContent = g.name;
+    b.setAttribute("role", "tab");
+    b.addEventListener("click", () => go(idx));
+    tabs.appendChild(b);
+  });
+}
+
+function go(idx, animate = true) {
+  active = Math.max(0, Math.min(GOALS.length - 1, idx));
+  layout(animate);
+  buildTabs();
+}
+
+$("yPrev").addEventListener("click", () => { year--; render(); });
+$("yNext").addEventListener("click", () => { year++; render(); });
+
+// 指でスライド → タブごとにスナップ（ドボン共済と同じ）
+let startX = 0, startY = 0, dx = 0, W = 0, dragging = false, decided = false, horiz = false;
+carousel.addEventListener("touchstart", (e) => {
+  if (e.target.closest("button")) { dragging = false; return; }
+  const t = e.touches[0];
+  startX = t.clientX; startY = t.clientY; dx = 0; W = carousel.clientWidth;
+  dragging = true; decided = false; horiz = false;
+  track.classList.remove("animate");
+}, { passive: true });
+carousel.addEventListener("touchmove", (e) => {
+  if (!dragging) return;
+  const t = e.touches[0];
+  const mx = t.clientX - startX, my = t.clientY - startY;
+  if (!decided && (Math.abs(mx) > 8 || Math.abs(my) > 8)) { decided = true; horiz = Math.abs(mx) > Math.abs(my); }
+  if (!horiz) return;
+  dx = mx;
+  if ((active === 0 && dx > 0) || (active === GOALS.length - 1 && dx < 0)) dx *= 0.35;
+  track.style.transform = "translateX(" + (-active * W + dx) + "px)";
+}, { passive: true });
+carousel.addEventListener("touchend", () => {
+  if (!dragging) return;
+  dragging = false;
+  const threshold = Math.min(70, W * 0.18);
+  if (horiz && dx < -threshold && active < GOALS.length - 1) active++;
+  else if (horiz && dx > threshold && active > 0) active--;
+  layout(true);
+  buildTabs();
+}, { passive: true });
+window.addEventListener("resize", () => layout(false));
+
+// 入力モーダル。開いたときは今見ているタブの種類を選んだ状態にする
+const overlay = $("overlay");
+let formCat = 0;
+function setFormCat(i) {
+  formCat = i;
+  const g = GOALS[i];
+  $("seg").querySelectorAll("button").forEach((b, j) => b.classList.toggle("on", j === i));
+  $("titleField").hidden = g.kind !== "title";
+  $("kmField").hidden = g.kind !== "km";
+  $("titleLabel").textContent = g.label || "タイトル";
+  $("err").textContent = "";
+  setTimeout(() => (g.kind === "km" ? $("inKm") : $("inTitle")).focus(), 30);
+}
+GOALS.forEach((g, i) => {
+  const b = document.createElement("button"); b.type = "button"; b.textContent = g.name;
+  b.addEventListener("click", () => setFormCat(i));
+  $("seg").appendChild(b);
+});
+function openForm() {
+  $("inTitle").value = ""; $("inKm").value = ""; $("inDate").value = todayStr();
+  overlay.classList.add("open");
+  setFormCat(active);
+}
+function closeForm() { overlay.classList.remove("open"); }
+$("addBtn").addEventListener("click", openForm);
+$("cancelBtn").addEventListener("click", closeForm);
+overlay.addEventListener("click", (e) => { if (e.target === overlay) closeForm(); });
+
+$("form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const g = GOALS[formCat];
+  const date = $("inDate").value || todayStr();
+  const rec = { id: Date.now(), cat: g.key, date };
+  if (g.kind === "title") {
+    const t = $("inTitle").value.trim();
+    if (!t) { $("err").textContent = "タイトルを入れてください"; return; }
+    rec.title = t;
+  } else {
+    // 全角数字・全角ピリオドも受け付ける
+    const s = $("inKm").value.trim().replace(/[０-９．]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+    const km = Number(s);
+    if (!s || !isFinite(km) || km <= 0) { $("err").textContent = "距離を数字で入れてください（例：5.2）"; return; }
+    rec.km = Math.round(km * 100) / 100;
+  }
+  records.push(rec); save();
+  closeForm();
+  year = Number(date.slice(0, 4));
+  active = formCat;
+  render();
+  toast(g.name + "に記録しました");
+});
+
+let toastTimer;
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+// バックアップ（JSONファイルの書き出し・読み込み）
+$("exportBtn").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify({ app: "goals", version: 1, records }, null, 1)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "goals-backup-" + todayStr() + ".json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$("importBtn").addEventListener("click", () => $("importFile").click());
+$("importFile").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    const list = Array.isArray(data) ? data : data.records;
+    if (!Array.isArray(list)) throw new Error();
+    // 同じidは重ねない（マージ）
+    const have = new Set(records.map((r) => r.id));
+    let added = 0;
+    for (const r of list) if (r && r.cat && r.date && !have.has(r.id)) { records.push(r); added++; }
+    save(); render(); toast(added + "件を戻しました");
+  } catch { toast("読み込めないファイルです"); }
+  e.target.value = "";
+});
+
+render();
+</script>
+</body>
+</html>
